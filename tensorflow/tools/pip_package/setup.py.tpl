@@ -149,6 +149,9 @@ REQUIRED_PACKAGES = [
     # dependencies on the release branch is updated to the stable releases (RC
     # or final). For example, 'keras-nightly ~= 2.14.0.dev' will be replaced by
     # 'keras >= 2.14.0rc0, < 2.15' on the release branch after the branch cut.
+    # Power-TensorFlow guard for that conversion: the release range must
+    # exclude keras 3.13.0 and 3.13.1 (CVE-2026-1462, TFSMLayer safe-mode
+    # bypass; fixed in keras 3.13.2), e.g. floor '>= 3.13.2' or cap '< 3.13.0'.
     'keras-nightly >= 3.12.0.dev',
     'numpy >= 2.0.0',
     # Starting with 3.15, only MacOS 14 and 15 are supported.

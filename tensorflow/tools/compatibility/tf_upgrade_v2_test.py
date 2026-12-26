@@ -14,7 +14,9 @@
 # ==============================================================================
 """Tests for tf 2.0 upgrader."""
 
+import ast
 import inspect
+import types
 import io
 import os
 import tempfile
@@ -2189,6 +2191,72 @@ def _log_prob(self, x):
     _, report, _, _ = self._upgrade(text)
     expected_info = "Please use model.save"
     self.assertIn(expected_info, report)
+
+  # Regression tests for upstream issue tensorflow/tensorflow#130576:
+  # _pool_seed_transformer used logs.add(...) on a list (crashing any
+  # fractional-pool conversion with deterministic set), its warning carried
+  # an unsubstituted "%s", and _is_ast_true/_is_ast_false fell back to a
+  # dead ast.Name check when ast.NameConstant is absent (Python 3.14
+  # removed it), mis-converting bool-literal call sites to compat.v1.
+
+  def testFractionalMaxPoolDeterministicAddsSeed(self):
+    text = "tf.nn.fractional_max_pool(x, [1, 1, 1, 1], deterministic=True)\n"
+    _, unused_report, errors, new_text = self._upgrade(text)
+    self.assertEqual(errors, [])
+    self.assertIn("seed=42", new_text)
+    self.assertNotIn("deterministic", new_text)
+
+  def testFractionalAvgPoolDeterministicAddsSeed(self):
+    text = "tf.nn.fractional_avg_pool(x, [1, 1, 1, 1], deterministic=True)\n"
+    _, unused_report, errors, new_text = self._upgrade(text)
+    self.assertEqual(errors, [])
+    self.assertIn("seed=42", new_text)
+    self.assertNotIn("deterministic", new_text)
+
+  def testFractionalMaxPoolDeterministicWithSeedWarns(self):
+    text = ("tf.nn.fractional_max_pool(x, [1, 1, 1, 1], seed=7, "
+            "deterministic=True)\n")
+    _, report, errors, new_text = self._upgrade(text)
+    self.assertNotIn("deterministic", new_text)
+    # WARNING logs surface in the returned errors list. The warning must
+    # name the function, not carry a literal "%s".
+    all_messages = report + "\n" + "\n".join(errors)
+    self.assertIn("deprecated for tf.nn.fractional_max_pool", all_messages)
+    self.assertNotIn("deprecated for %s", all_messages)
+
+  def testZerosLikeOptimizeTrue(self):
+    _, unused_report, unused_errors, new_text = self._upgrade(
+        "tf.zeros_like(x, optimize=True)\n")
+    self.assertIn("tf.zeros_like(x)", new_text)
+    self.assertNotIn("compat.v1", new_text)
+    self.assertNotIn("optimize", new_text)
+
+  def testCtcBeamSearchDecoderMergeRepeatedFalse(self):
+    text = ("tf.nn.ctc_beam_search_decoder(inputs, seq_len, "
+            "merge_repeated=False)\n")
+    _, unused_report, unused_errors, new_text = self._upgrade(text)
+    self.assertNotIn("compat.v1", new_text)
+    self.assertNotIn("merge_repeated", new_text)
+
+  def testBoolLiteralPredicatesWithoutNameConstant(self):
+    # Python 3.14 removed ast.NameConstant. On Python <= 3.13 the attribute
+    # is resurrected by the ast module's __getattr__ even after delattr, so
+    # simulate the 3.14 surface with a shim exposing the ast names the
+    # predicates use, minus NameConstant: True/False literals parse as
+    # ast.Constant on every supported Python, so the predicates must still
+    # recognise them.
+    true_node = ast.parse("True").body[0].value
+    false_node = ast.parse("False").body[0].value
+    shim = types.SimpleNamespace(Constant=ast.Constant, Name=ast.Name)
+    saved_ast = tf_upgrade_v2.ast
+    tf_upgrade_v2.ast = shim
+    try:
+      self.assertTrue(tf_upgrade_v2._is_ast_true(true_node))
+      self.assertFalse(tf_upgrade_v2._is_ast_true(false_node))
+      self.assertTrue(tf_upgrade_v2._is_ast_false(false_node))
+      self.assertFalse(tf_upgrade_v2._is_ast_false(true_node))
+    finally:
+      tf_upgrade_v2.ast = saved_ast
 
 
 class TestUpgradeFiles(test_util.TensorFlowTestCase):
