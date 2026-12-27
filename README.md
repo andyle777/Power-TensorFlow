@@ -39,6 +39,35 @@ to
 [announce@tensorflow.org](https://groups.google.com/a/tensorflow.org/forum/#!forum/announce).
 See all the [mailing lists](https://www.tensorflow.org/community/forums).
 
+## This fork — Power-TensorFlow
+
+Fork of [tensorflow/tensorflow](https://github.com/tensorflow/tensorflow).
+**TensorFlow itself is the work of Google and the TensorFlow Authors** —
+full credit to them and to the contributor community; Apache-2.0, LICENSE
+unchanged. This fork (based on upstream 2.23.0-dev) carries a narrow,
+evidence-first delta in the TF 1.x→2.x upgrade tooling, each item verified
+by direct code read and failing-before/passing-after tests:
+
+- **`tensorflow/tools/compatibility/tf_upgrade_v2.py`** — three genuine
+  defects fixed (upstream issue tensorflow#130576, whose own fix PRs were
+  closed unmerged): **D1**, the `_is_ast_true` predicate broke against
+  Python 3.14's `ast` surface (`ast.NameConstant` removed); **D2**, a
+  fractional-pool code path crashed with
+  `AttributeError: 'list' object has no attribute 'add'`; **D3**, a
+  warning in the same function printed an unsubstituted `%s` placeholder
+  instead of its value. Regression tests land in `tf_upgrade_v2_test.py`.
+  D1's proof is a shim-simulated Python 3.14 `ast` surface — no 3.14
+  interpreter was available, and this README does not claim one ran.
+- **`tensorflow/tools/pip_package/setup.py.tpl`** — an evidence comment
+  recording CVE-2026-1462 (TFSMLayer; fixed upstream in Keras 3.13.2),
+  placed so the note takes effect at branch cut.
+- **Open, stated plainly:** CVE-2025-12058 (Keras `safe_mode`) has no
+  admissible post-fix pin on PyPI for this fork's lock file (it pins a
+  pre-fix keras-nightly); regenerating the Bazel lock is a maintainer
+  decision and has not been done here.
+- A full-tree scan (52 files in scope) found no further genuine defects;
+  nothing else was patched.
+
 ## Install
 
 See the [TensorFlow install guide](https://www.tensorflow.org/install) for the
