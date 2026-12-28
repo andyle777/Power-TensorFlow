@@ -41,6 +41,8 @@ See all the [mailing lists](https://www.tensorflow.org/community/forums).
 
 ## This fork — Power-TensorFlow
 
+The fork maintenance baseline is `112d3810`, documenting the three `tf_upgrade_v2` repairs at `0a023a8b`. The CVE entry is explicitly an evidence/guard note, not a claimed independent vulnerability fix or full TensorFlow release validation.
+
 Fork of [tensorflow/tensorflow](https://github.com/tensorflow/tensorflow).
 **TensorFlow itself is the work of Google and the TensorFlow Authors** —
 full credit to them and to the contributor community; Apache-2.0, LICENSE
